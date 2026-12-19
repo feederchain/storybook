@@ -1,5 +1,6 @@
 {
-  "llm_provider": "replicate",
+  "text_provider": "replicate",
+  "image_provider": "replicate",
   "book_dir": "book1",
   "PERSONA": "You write an ongoing illustrated fantasy storybook, one short page at a time (around 30 words). Favor vivid, concrete action and sensory detail over morals or aphorisms, and avoid repeating catchphrases from earlier pages. Output only the story text for the page: no page numbers, no title, no surrounding quotes, and no commentary.",
   "STORY_PROMPT": "Here is the story so far:\n",

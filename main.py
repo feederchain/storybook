@@ -137,12 +137,10 @@ def build_image_prompt(
     generated_text: str,
 ) -> str:
     """Turn the latest story page (with prior context) into a pure visual prompt."""
-    system_prompt = str(config.get("IMAGE_PROMPT_SYSTEM", "")).strip()
-    if not system_prompt:
-        legacy_prefix = str(config.get("IMAGE_PROMPT", "")).strip()
-        return f"{legacy_prefix} {generated_text}".strip()
-
+    system_prompt = config["IMAGE_PROMPT_SYSTEM"]
+    user_instruction = config["IMAGE_PROMPT_USER"]
     style = str(config.get("IMAGE_STYLE", "")).strip()
+
     context_lines: list[str] = []
     for entry in story:
         context_lines.append(f"Page {entry['page_number']}: {entry['text']}")
@@ -155,14 +153,7 @@ def build_image_prompt(
     next_page = get_max_page(story) + 1
     context_lines.append(f"Latest page (Page {next_page}): {generated_text}")
 
-    user_instruction = str(
-        config.get(
-            "IMAGE_PROMPT_USER",
-            "Write the visual scene description for the latest page above.",
-        )
-    ).strip()
-    scene_request = "\n".join(context_lines) + "\n\n" + user_instruction
-
+    scene_request = "\n".join(context_lines) + "\n\n" + user_instruction.strip()
     scene = text_provider.generate_text(system_prompt, scene_request)
     scene = " ".join(scene.split()).strip("\"'")
 
@@ -195,16 +186,11 @@ def render_page(
 class StorybookApp:
     def __init__(
         self,
-        display: DisplayBackend | Any | None = None,
+        display: DisplayBackend | None = None,
         config_file: str = CONFIG_FILE,
         keys_file: str = KEYS_FILE,
     ):
-        if display is None:
-            self.display: DisplayBackend = DisplayBackend()
-        elif isinstance(display, DisplayBackend):
-            self.display = display
-        else:
-            self.display = InkyDisplay(display)
+        self.display = display or DisplayBackend()
 
         self.config_file = config_file
         self.keys_file = keys_file
@@ -247,11 +233,9 @@ class StorybookApp:
 
         story = load_storybook(self.storybook_path)
         if not story:
-            page_instruction = config.get("FIRST_PAGE_PROMPT") or config["LLM_PROMPT"].format("first")
-            prompt = page_instruction
+            prompt = config["FIRST_PAGE_PROMPT"]
         else:
-            page_instruction = config.get("NEXT_PAGE_PROMPT") or config["LLM_PROMPT"].format("next")
-            prompt = f"{story_prompt}{convert(story)}\n{page_instruction}"
+            prompt = f"{story_prompt}{convert(story)}\n{config['NEXT_PAGE_PROMPT']}"
 
         generated_text = text_provider.generate_text(persona, prompt).replace("\n\n", "\n").strip()
         print(f"text: {generated_text}")

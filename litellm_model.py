@@ -18,7 +18,7 @@ class LiteLLMModel(LLMBase):
         base_url = cfg.get("base_url", "http://localhost:4000").rstrip("/")
         self.api_base = base_url if base_url.endswith("/v1") else f"{base_url}/v1"
         self.api_key = api_key
-        self.llm_model = cfg.get("model") or cfg.get("llm_model", "gpt-4o-mini")
+        self.llm_model = cfg.get("model", "gpt-4o-mini")
         self.temperature = cfg.get("temperature", 0.9)
         self.max_tokens = cfg.get("max_tokens")
         self.timeout = cfg.get("timeout", 120)

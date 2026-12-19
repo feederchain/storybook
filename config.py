@@ -4,7 +4,7 @@ import os
 import re
 from typing import Any
 
-from llm_base import ImageProvider, LLMBase, TextProvider
+from llm_base import ImageProvider, TextProvider
 
 LOCAL_PROVIDERS_DIR = "local_providers"
 _VALID_PLUGIN_NAME = re.compile(r"^[A-Za-z0-9_]+$")
@@ -98,7 +98,7 @@ def _instantiate_provider(
 
     if provider_name.startswith("local:"):
         plugin_name = provider_name.split(":", 1)[1]
-        provider_config = providers_cfg.get(plugin_name) or providers_cfg.get(provider_name, {})
+        provider_config = providers_cfg.get(plugin_name, {})
         return _load_local_provider(plugin_name, provider_config, api_keys)
 
     provider_config = providers_cfg.get(provider_name, {})
@@ -140,9 +140,9 @@ def _instantiate_provider(
 
 
 def get_text_provider(config: dict[str, Any], api_keys: dict[str, str]) -> TextProvider:
-    name = config.get("text_provider") or config.get("llm_provider")
+    name = config.get("text_provider")
     if not name:
-        raise ValueError("Config must specify 'text_provider' or 'llm_provider'")
+        raise ValueError("Config must specify 'text_provider'")
     provider = _instantiate_provider(name, config, api_keys)
     if not isinstance(provider, TextProvider):
         raise TypeError(f"Provider {name!r} does not implement TextProvider")
@@ -150,9 +150,9 @@ def get_text_provider(config: dict[str, Any], api_keys: dict[str, str]) -> TextP
 
 
 def get_image_provider(config: dict[str, Any], api_keys: dict[str, str]) -> ImageProvider:
-    name = config.get("image_provider") or config.get("llm_provider")
+    name = config.get("image_provider")
     if not name:
-        raise ValueError("Config must specify 'image_provider' or 'llm_provider'")
+        raise ValueError("Config must specify 'image_provider'")
     provider = _instantiate_provider(name, config, api_keys)
     if not isinstance(provider, ImageProvider):
         raise TypeError(f"Provider {name!r} does not implement ImageProvider")
@@ -162,12 +162,10 @@ def get_image_provider(config: dict[str, Any], api_keys: dict[str, str]) -> Imag
 def get_providers(
     config: dict[str, Any], api_keys: dict[str, str]
 ) -> tuple[TextProvider, ImageProvider]:
-    text_name = config.get("text_provider") or config.get("llm_provider")
-    image_name = config.get("image_provider") or config.get("llm_provider")
+    text_name = config.get("text_provider")
+    image_name = config.get("image_provider")
     if not text_name or not image_name:
-        raise ValueError(
-            "Config must specify 'llm_provider' or both 'text_provider' and 'image_provider'"
-        )
+        raise ValueError("Config must specify both 'text_provider' and 'image_provider'")
 
     if text_name == image_name:
         provider = _instantiate_provider(text_name, config, api_keys)
@@ -178,14 +176,3 @@ def get_providers(
         return provider, provider
 
     return get_text_provider(config, api_keys), get_image_provider(config, api_keys)
-
-
-def get_llm(config: dict[str, Any], api_keys: dict[str, str]) -> LLMBase:
-    """Backwards-compatible factory for combined text+image providers."""
-    name = config.get("llm_provider") or config.get("text_provider")
-    if not name:
-        raise ValueError("Config must specify 'llm_provider'")
-    provider = _instantiate_provider(name, config, api_keys)
-    if not isinstance(provider, LLMBase):
-        raise TypeError(f"Provider {name!r} does not implement LLMBase")
-    return provider
