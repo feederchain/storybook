@@ -1,52 +1,70 @@
-# Changes from original (so far)
-I wanted to make the pages a more continuous story, so this now will save the story as it generates new pages and it will carry on where it left off when the program is run 
-again.
-
-This should also allow you to just start a new story by renaming the book1 directory.
-
-You can use the buttons on the display to navigate through the saved story, or generate a new page.
-- A - Displays the next page. If there are no more pages, it generates a new page.
-- B - Stops the program
-- C - nothing
-- D - Displays the previous page.
-
-I have tested this and it does also work with a Pi4 if you want to use OpenAI or some other cloud service to offload the llm and image generation.
-
-The following is from the original project that I forked from (the setup *should* be the same) There are a couple tweaks to support OpenAI and changes I made to the file structure
---
 # storybook
-A program that uses generative models on a Raspberry Pi to create fantasy storybook pages on the Inky Impression e-ink display
 
-![Storybook example](https://github.com/tvldz/storybook/blob/main/examples/storybook.png?raw=true)
+A Raspberry Pi program that uses generative text and image models to create and navigate an ongoing illustrated fantasy storybook on an Inky Impression e-ink display.
+
+Forked from [tvldz/storybook](https://github.com/tvldz/storybook).
+
+![Storybook example](examples/storybook.png)
+
+## Changes from upstream
+
+- **Continuous story persistence:** Saves generated pages to `book1/storybook.json` (configurable via `book_dir` in `config.json`) along with rendered page images (`page_N.png`), feeding previous pages back into the prompt so the story picks up where it left off. Rename `book1` or change `book_dir` to start a new book.
+- **Button navigation:** Uses the Inky Impression side buttons instead of a fixed timer loop:
+  - **A** — Next page (or generate a new page if already on the last page)
+  - **B** — Stop the program cleanly
+  - **C** — Unused
+  - **D** — Previous page
+- **Pluggable model providers:** Supports local **Ollama + OnnxStream**, **OpenAI**, and **Replicate** via `config.json`. Works on a Pi 4 as well when offloading generation to OpenAI or Replicate.
 
 ## Hardware
-- [Raspberry Pi 5 8GB](https://www.raspberrypi.com/products/raspberry-pi-5/). Certainly possible with other hardware, but may be slower and require simpler models.
-- [Inky Impression 5.7"](https://shop.pimoroni.com/products/inky-impression-5-7). Code can be modified to support other resolutions.
-- SD Card. 32GB is probably the minimum. Use a bigger one to support experimenting with multiple models and installing desktop components if desired.
+
+- [Raspberry Pi 5 8GB](https://www.raspberrypi.com/products/raspberry-pi-5/) (or Pi 4 when using a cloud provider like OpenAI or Replicate)
+- [Inky Impression 5.7"](https://shop.pimoroni.com/products/inky-impression-5-7) (code can be adjusted for other resolutions)
+- MicroSD card (32GB+ recommended if running local models)
 
 ## Setup
-- Image the SD card with RPi OS, then boot and update the OS
-- Enable I2C and SPI interfaces: `sudo raspi-config`
-- [Install Ollama](https://ollama.com/download/linux)
-- Pull and serve an Ollama model. I find that Mistral and Gemma models work well. `ollama run gemma:7b`
-- [Build/install XNNPACK and Onnxstream](https://github.com/vitoplantamura/OnnxStream?tab=readme-ov-file#how-to-build-the-stable-diffusion-example-on-linuxmacwindowstermux)
-- Download an SD model. I find that [Stable Diffusion XL Turbo 1.0
-](https://github.com/vitoplantamura/OnnxStream?tab=readme-ov-file#stable-diffusion-xl-turbo-10) works well.
-- Clone this repository. `git clone https://github.com/feederchain/storybook.git`
-- Create a Python virtual environment: `cd storybook && mkdir .venv && python -m venv .venv`
-- Activate the environment: `source .venv/bin/activate`
-- Install the [Inky libraries](https://github.com/pimoroni/inky). Follow these instructions for RPi 5 compatibility: https://github.com/pimoroni/inky/pull/182
-- Install requests and pillow: `pip install requests pillow`
-- For OpenAI support: `pip install openai`
-- For button support: `pip install gpiozero lgpio`
-- Modify the constants (paths) in *_model.py and config.json to match your own environment.
-- execute main.py: `python main.py`. Execution takes ~5 minutes.
 
-## ISSUES/IDEAS/TODO
-- Currently, the program just renders a single page at a set interval. It would certainly possible to ask Ollama to generate multiple pages for a complete "story", and then generate illustrations for each page. The entire "story" could be saved locally and "flipped" through more rapidly than discrete page generation.
-- The output lacks some diversity, with many of the same characters and themes. This may be improved with a higher quality prompt, modifying the model temperature, or creating a prompt generator that randomly generates prompts from a set of themes, characters, creatures, artifacts, etc.
-- The current font doesn't look great on the display. Finding a better font, or perhaps rendering the page horizontally instead of rotating it might have a better result.
-- Fitting the text on the screen doesn't always work, since I'm requesting that the model limit itself and naively splitting the output programmatically.
-- This would be easily modifiable to create other things like sci-fi stories, weird New Yorker cartoons or off-brand Pokemon.
-- This may be thermally taxing on the RPi. Inferrence consumes all CPUs for many minutes, then sits idle for the set interval.
-- The code isn't very reslilient but seems to work reliably.
+1. Flash Raspberry Pi OS, boot, update packages, and enable I2C and SPI via `sudo raspi-config`.
+2. Clone the repo and create a virtual environment:
+   ```bash
+   git clone https://github.com/feederchain/storybook.git
+   cd storybook
+   python3 -m venv .venv
+   source .venv/bin/activate
+   ```
+3. Install dependencies for the Raspberry Pi plus whichever provider(s) you plan to use:
+   ```bash
+   # Base + Raspberry Pi display/buttons (Inky + gpiozero + lgpio)
+   pip install -e ".[pi]"
+
+   # Optional cloud providers (install only what you use)
+   pip install -e ".[pi,openai]"
+   pip install -e ".[pi,replicate]"
+   # Or everything:
+   pip install -e ".[all]"
+   ```
+   *(If you run into Inky compatibility issues on Pi 5, check [pimoroni/inky](https://github.com/pimoroni/inky).)*
+4. Configure your chosen provider:
+   - **Replicate** (`"llm_provider": "replicate"`): set `REPLICATE_API_TOKEN` in your environment, or copy `api_keys.example.json` to `api_keys.json` and fill in `replicate_api_key`.
+   - **OpenAI** (`"llm_provider": "openai"`): set `OPENAI_API_KEY` in your environment, or fill in `openai_api_key` in `api_keys.json`.
+   - **Ollama + OnnxStream** (`"llm_provider": "ollama"`):
+     - [Install Ollama](https://ollama.com/download/linux) and pull a model (e.g. `ollama pull llama3` or `ollama pull gemma:7b`).
+     - [Build/install XNNPACK and OnnxStream](https://github.com/vitoplantamura/OnnxStream#how-to-build-the-stable-diffusion-example-on-linuxmacwindowstermux) and download a Stable Diffusion model such as [Stable Diffusion XL Turbo 1.0](https://github.com/vitoplantamura/OnnxStream#stable-diffusion-xl-turbo-10).
+     - Update `providers.ollama` paths/model settings in `config.json` to match your Pi.
+5. Run it:
+   ```bash
+   ./storybook.sh
+   # or:
+   python main.py
+   ```
+
+## Configuration
+
+All prompts, fonts, book directory, and per-provider model settings live in `config.json`.
+API keys can be provided via environment variables (`OPENAI_API_KEY`, `REPLICATE_API_TOKEN`) or a gitignored `api_keys.json` copied from `api_keys.example.json`.
+
+## Ideas / Future Work
+
+- Non-Pi / desktop display mode so the app can be run and tested without an Inky e-ink screen
+- Story theme/character randomization to increase variety across books
+- Multi-book switching using button **C**

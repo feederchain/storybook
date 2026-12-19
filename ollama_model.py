@@ -1,36 +1,55 @@
 import os
-import requests
 import subprocess
+from typing import Any
+
+import requests
+
 from llm_base import LLMBase
 
+
 class OllamaModel(LLMBase):
-
-    def __init__(self):
-      self.OLLAMA_API = 'http://localhost:11434/api/generate'
-      self.OLLAMA_MODEL = 'llama3'
-      self.HOME = os.path.expanduser("~")
-      self.SD_LOCATION = self.HOME + '/OnnxStream/src/build/sd'
-      self.SD_MODEL_PATH = self.HOME + '/sd_models/stable-diffusion-1.5-onnxstream'
-      self.SD_STEPS = 3
-
+    def __init__(self, provider_config: dict[str, Any] | None = None):
+        cfg = provider_config or {}
+        self.api_url = cfg.get("api_url", "http://localhost:11434/api/generate")
+        self.llm_model = cfg.get("llm_model", "llama3")
+        self.temperature = cfg.get("temperature", 0.9)
+        self.sd_location = os.path.expanduser(
+            cfg.get("sd_location", "~/OnnxStream/src/build/sd")
+        )
+        self.sd_model_path = os.path.expanduser(
+            cfg.get("sd_model_path", "~/sd_models/stable-diffusion-xl-turbo-1.0-onnxstream")
+        )
+        self.sd_steps = cfg.get("sd_steps", 3)
+        self.sd_extra_args = list(cfg.get("sd_extra_args", ["--xl", "--turbo", "--rpi"]))
 
     def generate_text(self, persona: str, prompt: str) -> str:
-      prompt = persona + prompt
-      r = requests.post(self.OLLAMA_API, timeout=600,
-        json = {
-            'model': self.OLLAMA_MODEL,
-            'prompt': prompt,
-            'stream': False,
-            'options': {
-              'temperature': 0.9
-            }
-        })
-      data = r.json()
-      return data['response'].lstrip()
-    
-    
-    def get_image(self, prompt: str, image_file: str):
-      subprocess.run([self.SD_LOCATION, '--xl', '--turbo', '--rpi', '--models-path', self.SD_MODEL_PATH,\
-                      '--prompt', prompt,\
-                      '--steps', f'{self.SD_STEPS}', '--output', image_file], check=False) 
-      return
+        response = requests.post(
+            self.api_url,
+            timeout=600,
+            json={
+                "model": self.llm_model,
+                "prompt": persona + prompt,
+                "stream": False,
+                "options": {
+                    "temperature": self.temperature,
+                },
+            },
+        )
+        response.raise_for_status()
+        data = response.json()
+        return data["response"].strip()
+
+    def get_image(self, prompt: str, image_file: str) -> None:
+        cmd = [
+            self.sd_location,
+            *self.sd_extra_args,
+            "--models-path",
+            self.sd_model_path,
+            "--prompt",
+            prompt,
+            "--steps",
+            str(self.sd_steps),
+            "--output",
+            image_file,
+        ]
+        subprocess.run(cmd, check=True)
