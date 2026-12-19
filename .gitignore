@@ -161,7 +161,9 @@ cython_debug/
 
 .DS_Store
 
-# Project secrets & generated storybooks
+# Project secrets, local overrides & generated storybooks
 api_keys.json
+config.local.json
+local_providers/
 book*/
 

@@ -32,6 +32,12 @@
       "output_format": "png",
       "safety_tolerance": 5,
       "output_quality": 100
+    },
+    "litellm": {
+      "base_url": "http://localhost:4000",
+      "model": "gpt-4o-mini",
+      "temperature": 0.9,
+      "timeout": 120
     }
   }
 }

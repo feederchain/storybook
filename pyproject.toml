@@ -39,7 +39,9 @@ py-modules = [
     "main",
     "config",
     "llm_base",
+    "litellm_model",
     "ollama_model",
     "openai_model",
     "replicate_model",
+    "web_viewer",
 ]

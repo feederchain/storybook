@@ -1,6 +1,6 @@
 # storybook
 
-A Raspberry Pi program that uses generative text and image models to create and navigate an ongoing illustrated fantasy storybook on an Inky Impression e-ink display.
+A Python program that uses generative text and image models to create and navigate an ongoing illustrated fantasy storybook on a Raspberry Pi + Inky Impression e-ink display — or on any computer via its built-in lightweight web viewer or CLI.
 
 Forked from [tvldz/storybook](https://github.com/tvldz/storybook).
 
@@ -9,62 +9,78 @@ Forked from [tvldz/storybook](https://github.com/tvldz/storybook).
 ## Changes from upstream
 
 - **Continuous story persistence:** Saves generated pages to `book1/storybook.json` (configurable via `book_dir` in `config.json`) along with rendered page images (`page_N.png`), feeding previous pages back into the prompt so the story picks up where it left off. Rename `book1` or change `book_dir` to start a new book.
-- **Button navigation:** Uses the Inky Impression side buttons instead of a fixed timer loop:
+- **Button navigation (Pi):** Uses the Inky Impression side buttons instead of a fixed timer loop:
   - **A** — Next page (or generate a new page if already on the last page)
   - **B** — Stop the program cleanly
   - **C** — Unused
   - **D** — Previous page
-- **Pluggable model providers:** Supports local **Ollama + OnnxStream**, **OpenAI**, and **Replicate** via `config.json`. Works on a Pi 4 as well when offloading generation to OpenAI or Replicate.
+- **Non-Pi / desktop mode:** Runs without Inky or GPIO hardware via a zero-dependency local web viewer (`--mode web`, or automatic fallback when no Inky display is detected) and a one-shot `--generate` CLI flag.
+- **Pluggable text & image providers:** Supports **Ollama + OnnxStream**, **OpenAI**, **Replicate**, **LiteLLM** (OpenAI-compatible proxy), and untracked **local provider plugins**. Text and image backends can be mixed independently via `text_provider` and `image_provider`.
 
-## Hardware
+## Hardware (Optional)
 
-- [Raspberry Pi 5 8GB](https://www.raspberrypi.com/products/raspberry-pi-5/) (or Pi 4 when using a cloud provider like OpenAI or Replicate)
+- [Raspberry Pi 5 8GB](https://www.raspberrypi.com/products/raspberry-pi-5/) (or Pi 4 when offloading generation to a cloud/LAN service)
 - [Inky Impression 5.7"](https://shop.pimoroni.com/products/inky-impression-5-7) (code can be adjusted for other resolutions)
 - MicroSD card (32GB+ recommended if running local models)
 
 ## Setup
 
-1. Flash Raspberry Pi OS, boot, update packages, and enable I2C and SPI via `sudo raspi-config`.
-2. Clone the repo and create a virtual environment:
+1. Clone the repo and create a virtual environment:
    ```bash
    git clone https://github.com/feederchain/storybook.git
    cd storybook
    python3 -m venv .venv
    source .venv/bin/activate
    ```
-3. Install dependencies for the Raspberry Pi plus whichever provider(s) you plan to use:
+2. Install only the dependencies you need:
    ```bash
-   # Base + Raspberry Pi display/buttons (Inky + gpiozero + lgpio)
+   # Non-Pi / desktop (web viewer + CLI; works with LiteLLM, Ollama, or local plugins)
+   pip install -e .
+
+   # Raspberry Pi display/buttons (Inky + gpiozero + lgpio; enable I2C & SPI via raspi-config)
    pip install -e ".[pi]"
 
-   # Optional cloud providers (install only what you use)
-   pip install -e ".[pi,openai]"
-   pip install -e ".[pi,replicate]"
-   # Or everything:
-   pip install -e ".[all]"
+   # Optional cloud provider SDKs
+   pip install -e ".[openai]"
+   pip install -e ".[replicate]"
+   # Combine extras as needed, e.g. pip install -e ".[pi,openai]" or ".[all]"
    ```
    *(If you run into Inky compatibility issues on Pi 5, check [pimoroni/inky](https://github.com/pimoroni/inky).)*
-4. Configure your chosen provider:
+3. Configure your chosen provider(s):
+   - **LiteLLM** (`"text_provider": "litellm"`): set `providers.litellm.base_url` and `model` (in `config.local.json`), and set `LITELLM_API_KEY` or `litellm_api_key` in `api_keys.json`.
    - **Replicate** (`"llm_provider": "replicate"`): set `REPLICATE_API_TOKEN` in your environment, or copy `api_keys.example.json` to `api_keys.json` and fill in `replicate_api_key`.
    - **OpenAI** (`"llm_provider": "openai"`): set `OPENAI_API_KEY` in your environment, or fill in `openai_api_key` in `api_keys.json`.
    - **Ollama + OnnxStream** (`"llm_provider": "ollama"`):
      - [Install Ollama](https://ollama.com/download/linux) and pull a model (e.g. `ollama pull llama3` or `ollama pull gemma:7b`).
      - [Build/install XNNPACK and OnnxStream](https://github.com/vitoplantamura/OnnxStream#how-to-build-the-stable-diffusion-example-on-linuxmacwindowstermux) and download a Stable Diffusion model such as [Stable Diffusion XL Turbo 1.0](https://github.com/vitoplantamura/OnnxStream#stable-diffusion-xl-turbo-10).
-     - Update `providers.ollama` paths/model settings in `config.json` to match your Pi.
-5. Run it:
-   ```bash
-   ./storybook.sh
-   # or:
-   python main.py
-   ```
+     - Update `providers.ollama` paths/model settings in `config.local.json`.
 
-## Configuration
+## Usage
 
-All prompts, fonts, book directory, and per-provider model settings live in `config.json`.
-API keys can be provided via environment variables (`OPENAI_API_KEY`, `REPLICATE_API_TOKEN`) or a gitignored `api_keys.json` copied from `api_keys.example.json`.
+```bash
+# Auto mode: uses Inky/GPIO on a Pi, falls back to the local web viewer elsewhere
+python main.py
+
+# Explicitly run the local web viewer (default http://127.0.0.1:8080)
+python main.py --mode web --host 127.0.0.1 --port 8080
+
+# Generate and save a single page from the CLI and exit
+python main.py --generate
+
+# Explicitly require Raspberry Pi Inky/GPIO mode
+python main.py --mode pi
+```
+
+On a Pi, `./storybook.sh` activates `.venv` and runs `main.py` (passing through any CLI flags).
+
+## Configuration & Local Plugins
+
+- **Base config:** `config.json` holds default prompts, fonts, `book_dir`, and per-provider settings. You can set a single `llm_provider` or split `text_provider` and `image_provider` independently.
+- **Local overrides (`config.local.json`, gitignored):** If present next to `config.json`, it is deep-merged on top of `config.json` so LAN/homelab URLs and model choices stay out of git.
+- **API keys:** Resolved from environment variables (`OPENAI_API_KEY`, `REPLICATE_API_TOKEN`, `LITELLM_API_KEY`) before falling back to gitignored `api_keys.json` (template in `api_keys.example.json`).
+- **Custom local providers (`local_providers/`, gitignored):** Set `"text_provider": "local:<name>"` or `"image_provider": "local:<name>"` to dynamically load `local_providers/<name>.py`. The module should define `create_provider(provider_config, api_keys)` returning a `TextProvider` and/or `ImageProvider` subclass from `llm_base.py`, with its config under `providers.<name>`.
 
 ## Ideas / Future Work
 
-- Non-Pi / desktop display mode so the app can be run and tested without an Inky e-ink screen
 - Story theme/character randomization to increase variety across books
-- Multi-book switching using button **C**
+- Multi-book switching using button **C** (and in the web viewer)
