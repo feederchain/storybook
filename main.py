@@ -107,9 +107,17 @@ def get_max_page(story: list[dict[str, Any]]) -> int:
     return max((entry["page_number"] for entry in story), default=0)
 
 
-def save_storybook(file_path: str, story: list[dict[str, Any]], text: str) -> int:
+def save_storybook(
+    file_path: str,
+    story: list[dict[str, Any]],
+    text: str,
+    image_prompt: str | None = None,
+) -> int:
     next_page_number = get_max_page(story) + 1
-    updated_story = [*story, {"page_number": next_page_number, "text": text}]
+    entry: dict[str, Any] = {"page_number": next_page_number, "text": text}
+    if image_prompt:
+        entry["image_prompt"] = image_prompt
+    updated_story = [*story, entry]
 
     with open(file_path, "w", encoding="utf-8") as file:
         json.dump(updated_story, file, indent=4)
@@ -120,6 +128,45 @@ def save_storybook(file_path: str, story: list[dict[str, Any]], text: str) -> in
 def convert(data: list[dict[str, Any]]) -> str:
     """Convert storybook JSON entries into prompt context text."""
     return "".join(f"Page {entry['page_number']}: {entry['text']}\n" for entry in data)
+
+
+def build_image_prompt(
+    text_provider: Any,
+    config: dict[str, Any],
+    story: list[dict[str, Any]],
+    generated_text: str,
+) -> str:
+    """Turn the latest story page (with prior context) into a pure visual prompt."""
+    system_prompt = str(config.get("IMAGE_PROMPT_SYSTEM", "")).strip()
+    if not system_prompt:
+        legacy_prefix = str(config.get("IMAGE_PROMPT", "")).strip()
+        return f"{legacy_prefix} {generated_text}".strip()
+
+    style = str(config.get("IMAGE_STYLE", "")).strip()
+    context_lines: list[str] = []
+    for entry in story:
+        context_lines.append(f"Page {entry['page_number']}: {entry['text']}")
+        prior_scene = str(entry.get("image_prompt", "")).strip()
+        if style and prior_scene.startswith(style):
+            prior_scene = prior_scene[len(style):].strip()
+        if prior_scene:
+            context_lines.append(f"Visual {entry['page_number']}: {prior_scene}")
+
+    next_page = get_max_page(story) + 1
+    context_lines.append(f"Latest page (Page {next_page}): {generated_text}")
+
+    user_instruction = str(
+        config.get(
+            "IMAGE_PROMPT_USER",
+            "Write the visual scene description for the latest page above.",
+        )
+    ).strip()
+    scene_request = "\n".join(context_lines) + "\n\n" + user_instruction
+
+    scene = text_provider.generate_text(system_prompt, scene_request)
+    scene = " ".join(scene.split()).strip("\"'")
+
+    return f"{style} {scene}".strip() if style else scene
 
 
 def render_page(
@@ -196,7 +243,6 @@ class StorybookApp:
         persona = config["PERSONA"]
         llm_prompt = config["LLM_PROMPT"]
         story_prompt = config["STORY_PROMPT"]
-        image_prompt = config["IMAGE_PROMPT"]
         font_file = config["FONT_FILE"]
         font_size = config["FONT_SIZE"]
 
@@ -208,15 +254,20 @@ class StorybookApp:
         generated_text = text_provider.generate_text(persona, prompt).replace("\n\n", "\n").strip()
         print(f"text: {generated_text}")
 
+        final_image_prompt = build_image_prompt(text_provider, config, story, generated_text)
+        print(f"image_prompt: {final_image_prompt}")
+
         next_page = get_max_page(story) + 1
         page_name = f"page_{next_page}"
         temp_image = os.path.join(self.book_dir, f"{page_name}_image.png")
         output_image = self.page_image_path(next_page)
 
-        image_provider.get_image(f'{image_prompt}"{generated_text}"', temp_image)
+        image_provider.get_image(final_image_prompt, temp_image)
         canvas = render_page(temp_image, generated_text, font_file, font_size, output_image)
 
-        self.current_page = save_storybook(self.storybook_path, story, generated_text)
+        self.current_page = save_storybook(
+            self.storybook_path, story, generated_text, image_prompt=final_image_prompt
+        )
         self.max_page = self.current_page
         self.display.show(canvas)
         return self.current_page, generated_text, output_image

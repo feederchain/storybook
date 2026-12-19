@@ -4,7 +4,9 @@
   "PERSONA": "You are a machine that generates text for children's books. You only generate text. You do not reply with the text in quotes, quotes are allowed just not around the reply. You do not preface the reply with anything. You do not explain your replies. You do not mention the page number. ",
   "LLM_PROMPT": "Create text from the {} page of an illustrated children's fantasy book. This text should be around 30 words. If you desire, you can include a hero, monster, mythical creature or artifact. You can choose a random mood or theme. Be creative. ",
   "STORY_PROMPT": "Given the following page numbers and text of an illustrated children's fantasy book. ",
-  "IMAGE_PROMPT": "an illustration in a children's book for the following scene. The illustration can not contain any text, or speech bubbles.: ",
+  "IMAGE_STYLE": "Whimsical watercolor and ink fantasy painting, rich atmospheric lighting, expressive characters, full-bleed edge-to-edge artwork, painterly brushwork.",
+  "IMAGE_PROMPT_SYSTEM": "You are an art director writing image-generation prompts. Given a story so far and its latest page, write one concise visual scene description (40-70 words) depicting the latest page. Describe concrete visual details: who is in the scene, their appearance and clothing, pose and expression, setting, lighting, color palette, and composition. Keep character appearances and key objects consistent with earlier pages. Output ONLY the plain visual description with no preamble, no quotes, and no mention of books, pages, captions, text, letters, or borders.",
+  "IMAGE_PROMPT_USER": "Write the visual scene description for the latest page above.",
   "FONT_FILE": "CormorantGaramond-Regular.ttf",
   "FONT_SIZE": 21,
   "providers": {

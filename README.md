@@ -46,14 +46,14 @@ Forked from [tvldz/storybook](https://github.com/tvldz/storybook).
    # Combine extras as needed, e.g. pip install -e ".[pi,openai]" or ".[all]"
    ```
    *(If you run into Inky compatibility issues on Pi 5, check [pimoroni/inky](https://github.com/pimoroni/inky).)*
-3. Configure your chosen provider(s):
-   - **LiteLLM** (`"text_provider": "litellm"`): set `providers.litellm.base_url` and `model` (in `config.local.json`), and set `LITELLM_API_KEY` or `litellm_api_key` in `api_keys.json`.
+3. Copy `config.example.json` to `config.json` (gitignored) and configure your chosen provider(s):
+   - **LiteLLM** (`"text_provider": "litellm"`): set `providers.litellm.base_url` and `model` in `config.json`, and set `LITELLM_API_KEY` or `litellm_api_key` in `api_keys.json`.
    - **Replicate** (`"llm_provider": "replicate"`): set `REPLICATE_API_TOKEN` in your environment, or copy `api_keys.example.json` to `api_keys.json` and fill in `replicate_api_key`.
    - **OpenAI** (`"llm_provider": "openai"`): set `OPENAI_API_KEY` in your environment, or fill in `openai_api_key` in `api_keys.json`.
    - **Ollama + OnnxStream** (`"llm_provider": "ollama"`):
      - [Install Ollama](https://ollama.com/download/linux) and pull a model (e.g. `ollama pull llama3` or `ollama pull gemma:7b`).
      - [Build/install XNNPACK and OnnxStream](https://github.com/vitoplantamura/OnnxStream#how-to-build-the-stable-diffusion-example-on-linuxmacwindowstermux) and download a Stable Diffusion model such as [Stable Diffusion XL Turbo 1.0](https://github.com/vitoplantamura/OnnxStream#stable-diffusion-xl-turbo-10).
-     - Update `providers.ollama` paths/model settings in `config.local.json`.
+     - Update `providers.ollama` paths/model settings in `config.json`.
 
 ## Usage
 
@@ -75,9 +75,8 @@ On a Pi, `./storybook.sh` activates `.venv` and runs `main.py` (passing through 
 
 ## Configuration & Local Plugins
 
-- **Base config:** `config.json` holds default prompts, fonts, `book_dir`, and per-provider settings. You can set a single `llm_provider` or split `text_provider` and `image_provider` independently.
-- **Local overrides (`config.local.json`, gitignored):** If present next to `config.json`, it is deep-merged on top of `config.json` so LAN/homelab URLs and model choices stay out of git.
-- **API keys:** Resolved from environment variables (`OPENAI_API_KEY`, `REPLICATE_API_TOKEN`, `LITELLM_API_KEY`) before falling back to gitignored `api_keys.json` (template in `api_keys.example.json`).
+- **Config (`config.json`, gitignored):** Copy `config.example.json` to `config.json` to customize prompts (`PERSONA`, `STORY_PROMPT`, `LLM_PROMPT`, plus `IMAGE_STYLE` / `IMAGE_PROMPT_SYSTEM` / `IMAGE_PROMPT_USER` for generating pure visual scene prompts), fonts, `book_dir`, and per-provider settings. You can set a single `llm_provider` or split `text_provider` and `image_provider` independently.
+- **API keys (`api_keys.json`, gitignored):** Resolved from environment variables (`OPENAI_API_KEY`, `REPLICATE_API_TOKEN`, `LITELLM_API_KEY`) before falling back to `api_keys.json` (template in `api_keys.example.json`).
 - **Custom local providers (`local_providers/`, gitignored):** Set `"text_provider": "local:<name>"` or `"image_provider": "local:<name>"` to dynamically load `local_providers/<name>.py`. The module should define `create_provider(provider_config, api_keys)` returning a `TextProvider` and/or `ImageProvider` subclass from `llm_base.py`, with its config under `providers.<name>`.
 
 ## Ideas / Future Work

@@ -6,37 +6,18 @@ from typing import Any
 
 from llm_base import ImageProvider, LLMBase, TextProvider
 
-LOCAL_CONFIG_FILENAME = "config.local.json"
 LOCAL_PROVIDERS_DIR = "local_providers"
 _VALID_PLUGIN_NAME = re.compile(r"^[A-Za-z0-9_]+$")
 
 
-def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
-    merged = dict(base)
-    for key, value in override.items():
-        if isinstance(value, dict) and isinstance(merged.get(key), dict):
-            merged[key] = _deep_merge(merged[key], value)
-        else:
-            merged[key] = value
-    return merged
-
-
-def load_config(config_file: str, local_override_file: str | None = None) -> dict[str, Any]:
+def load_config(config_file: str) -> dict[str, Any]:
+    if not os.path.isfile(config_file):
+        raise FileNotFoundError(
+            f"Config file '{config_file}' not found. "
+            "Copy 'config.example.json' to 'config.json' and customize it."
+        )
     with open(config_file, "r", encoding="utf-8") as file:
-        config = json.load(file)
-
-    if local_override_file is None:
-        config_dir = os.path.dirname(os.path.abspath(config_file))
-        candidate = os.path.join(config_dir, LOCAL_CONFIG_FILENAME)
-        if os.path.abspath(config_file) != os.path.abspath(candidate):
-            local_override_file = candidate
-
-    if local_override_file and os.path.isfile(local_override_file):
-        with open(local_override_file, "r", encoding="utf-8") as file:
-            local_config = json.load(file)
-        config = _deep_merge(config, local_config)
-
-    return config
+        return json.load(file)
 
 
 def load_api_keys(api_keys_file: str) -> dict[str, str]:
