@@ -241,15 +241,17 @@ class StorybookApp:
         text_provider, image_provider = get_providers(config, api_keys)
 
         persona = config["PERSONA"]
-        llm_prompt = config["LLM_PROMPT"]
-        story_prompt = config["STORY_PROMPT"]
+        story_prompt = config.get("STORY_PROMPT", "Here is the story so far:\n")
         font_file = config["FONT_FILE"]
         font_size = config["FONT_SIZE"]
 
         story = load_storybook(self.storybook_path)
-        page_type = "first" if not story else "next"
-        prefix = story_prompt if story else ""
-        prompt = prefix + convert(story) + llm_prompt.format(page_type)
+        if not story:
+            page_instruction = config.get("FIRST_PAGE_PROMPT") or config["LLM_PROMPT"].format("first")
+            prompt = page_instruction
+        else:
+            page_instruction = config.get("NEXT_PAGE_PROMPT") or config["LLM_PROMPT"].format("next")
+            prompt = f"{story_prompt}{convert(story)}\n{page_instruction}"
 
         generated_text = text_provider.generate_text(persona, prompt).replace("\n\n", "\n").strip()
         print(f"text: {generated_text}")

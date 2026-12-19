@@ -75,7 +75,7 @@ On a Pi, `./storybook.sh` activates `.venv` and runs `main.py` (passing through 
 
 ## Configuration & Local Plugins
 
-- **Config (`config.json`, gitignored):** Copy `config.example.json` to `config.json` to customize prompts (`PERSONA`, `STORY_PROMPT`, `LLM_PROMPT`, plus `IMAGE_STYLE` / `IMAGE_PROMPT_SYSTEM` / `IMAGE_PROMPT_USER` for generating pure visual scene prompts), fonts, `book_dir`, and per-provider settings. You can set a single `llm_provider` or split `text_provider` and `image_provider` independently.
+- **Config (`config.json`, gitignored):** Copy `config.example.json` to `config.json` to customize prompts (`PERSONA`, `STORY_PROMPT`, `FIRST_PAGE_PROMPT`, `NEXT_PAGE_PROMPT`, plus `IMAGE_STYLE` / `IMAGE_PROMPT_SYSTEM` / `IMAGE_PROMPT_USER` for generating pure visual scene prompts), fonts, `book_dir`, and per-provider settings. You can set a single `llm_provider` or split `text_provider` and `image_provider` independently.
 - **API keys (`api_keys.json`, gitignored):** Resolved from environment variables (`OPENAI_API_KEY`, `REPLICATE_API_TOKEN`, `LITELLM_API_KEY`) before falling back to `api_keys.json` (template in `api_keys.example.json`).
 - **Custom local providers (`local_providers/`, gitignored):** Set `"text_provider": "local:<name>"` or `"image_provider": "local:<name>"` to dynamically load `local_providers/<name>.py`. The module should define `create_provider(provider_config, api_keys)` returning a `TextProvider` and/or `ImageProvider` subclass from `llm_base.py`, with its config under `providers.<name>`.
 
